@@ -1,0 +1,6 @@
+The Community Archives 0.9.0-A: Episode records and a new streams popup
+- TCDB: clicking an episode in a TCDB title now jumps to that episode's record in the TCDB record tab. The episode opens with a highlight, and Edit this episode opens the editor at that episode.
+- TCDB record tab in depth: completion by section, where each piece of information comes from, how the title is published in Stremio (its id and where each section sits), a record for every episode (its fields in the file, what the site uses instead when a field is missing, its Stremio id and its streams), and the raw file with copy, view and edit-history links.
+- Removed the small card at the top of the TCDB record that held the TMDB, IMDb and official YouTube links. Suggest an edit now sits in a plain header row and on the title's artwork billboard.
+- Streams popup redesigned: artwork header, clearer provider cards that say whether they play here or open a new tab, a Watched switch, and Previous and Next episode buttons.
+- Action buttons (list, watched, like, dislike, favourite, share): a pressed button now fills with the accent colour, and the hover highlight no longer stays on after tapping on a phone.

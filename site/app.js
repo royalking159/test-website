@@ -156,6 +156,7 @@ document.addEventListener("dragstart", (e) => { if (!typing(e.target)) e.prevent
 
 // ---------------- Icons, your own likes and watched marks, backdrop art ----------------
 const ICON = {
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   menu: '<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>',
   left: '<polyline points="15 18 9 12 15 6"/>', right: '<polyline points="9 18 15 12 9 6"/>',
   film: '<rect x="2" y="2" width="20" height="20" rx="2.2"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/>',
@@ -251,6 +252,17 @@ function streamsFor(m, e, key, i) {
   if (any) add(any, "", out.length ? "Show page" : "Link");
   return out;
 }
+
+// One place to watch, as a card: it plays inside the site, or opens the other site in a new tab.
+const streamCard = (st, info, onOpen) => {
+  const inSite = !!embedOf(st.url);
+  const a = $("a", { class: "stream", href: st.url, target: inSite ? "" : "_blank", rel: "noopener noreferrer" },
+    $("span", { class: `sbadge ${st.kind}` }, st.kind === "yt" ? icon("play") : st.name[0].toUpperCase()),
+    $("span", { class: "sgrow" }, $("strong", {}, st.name), $("small", {}, st.desc)),
+    $("span", { class: "sgo" }, inSite ? "Plays here" : "Opens in a new tab", icon(inSite ? "play" : "external")));
+  a.onclick = (ev) => { if (onOpen) onOpen(inSite); if (inSite) { ev.preventDefault(); showInPlayer({ url: st.url, ...info }); } };
+  return a;
+};
 
 // A "Play trailer" button. set(id, sub) shows it for a YouTube id and hides it when there is none.
 const trailerBtn = (title) => {
@@ -405,7 +417,7 @@ function detailView(m, S, ctx) {
     watchB.setAttribute("aria-pressed", String(S ? !!sx && sx.eps.length > 0 && sx.eps.every((_, i) => USER.has("watched", wid(sx.key, i))) : USER.has("watched", wid("film", 0))));
   };
   const playB = $("button", { type: "button", class: "btn primary play" }, icon("play"), $("span", {}, "Play"));
-  const actions = $("div", { class: "bb-actions" }, playB, tr.el, $("div", { class: "abgroup" }, libB, watchB, likeB, dislikeB, loveB), $("div", { class: "abgroup" }, shareB));
+  const actions = $("div", { class: "bb-actions" }, playB, tr.el, ctx.editHref ? $("a", { class: "ab trailer", href: ctx.editHref }, icon("edit"), $("span", {}, "Suggest an edit")) : null, $("div", { class: "abgroup" }, libB, watchB, likeB, dislikeB, loveB), $("div", { class: "abgroup" }, shareB));
   const back = $("a", { class: "roundbtn bb-back", href: ctx.back[0], "aria-label": `Back to ${ctx.back[1]}`, title: `Back to ${ctx.back[1]}` }, icon("left"));
   const billboard = $("header", { class: "billboard" }, bd.el, back,
     $("div", { class: "bb-text" }, ctx.badge ? $("div", { class: "ctxrow" }, $("span", { class: "tcdb ctxbadge" }, ctx.badge), $("code", { class: "idcode" }, m.id)) : null, heading, meta, genreChips, m.overview ? expandable(m.overview, "bb-syn", 3) : null, actions), posterBox);
@@ -414,37 +426,33 @@ function detailView(m, S, ctx) {
   const sheet = $("dialog", { class: "sheet", "aria-label": "Streams" });
   sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
   sheet.addEventListener("close", () => { paintGrid(); syncAll(); });
-  const streamBlock = ({ e, title, kicker, key, i, id, image }) => {
+  const streamBlock = ({ e, title, kicker, key, i, id, image }, inSheet) => {
     const sub = [m.title, kicker].filter(Boolean).join(", ");
-    const mark = $("button", { type: "button", class: "btn small" });
-    const syncMark = () => { mark.textContent = USER.has("watched", id) ? "Watched (tap to undo)" : "Mark as watched"; };
-    mark.onclick = () => { USER.toggle("watched", id); syncMark(); syncAll(); };
+    const tgl = $("button", { type: "button", class: "watchrow", role: "switch" }, $("span", {}, "Watched"), $("span", { class: "tgl" }, $("i")));
+    const syncMark = () => tgl.setAttribute("aria-checked", String(USER.has("watched", id)));
+    tgl.onclick = () => { USER.toggle("watched", id); syncMark(); syncAll(); };
     syncMark();
-    const rows = ctx.streams(e, key, i).map((st) => {
-      const inSite = !!embedOf(st.url);
-      const a = $("a", { class: "stream", href: st.url, target: inSite ? "" : "_blank", rel: "noopener noreferrer" },
-        $("span", { class: `sbadge ${st.kind}` }, st.name[0].toUpperCase()),
-        $("span", { class: "sgrow" }, $("strong", {}, st.name), $("small", {}, st.desc)), icon(inSite ? "play" : "external"));
-      a.onclick = (ev) => {
-        USER.set("watched", id, true); syncMark(); syncAll();
-        if (inSite) { ev.preventDefault(); if (sheet.open) sheet.close(); showInPlayer({ url: st.url, title, sub }); }
-      };
-      return a;
-    });
+    const rows = ctx.streams(e, key, i).map((st) => streamCard(st, { title, sub }, (inSite) => { USER.set("watched", id, true); syncMark(); syncAll(); if (inSite && sheet.open) sheet.close(); }));
+    const meta = [kicker, e.date ? fmt(e.date) : ""].filter(Boolean).join(", ");
     return $("div", { class: "sp" },
-      $("div", { class: "epcard" }, image ? $("div", { class: "tw" }, img(hi(image, "original"), "", () => $("div", { class: "thumb" }))) : null,
-        $("h3", {}, title), kicker || e.date ? $("small", {}, [kicker, e.date ? fmt(e.date) : ""].filter(Boolean).join(", ")) : null, e.overview ? $("p", {}, e.overview) : null),
-      $("h4", {}, "Available streams"), ...(rows.length ? rows : [$("p", { class: "empty" }, "No streams yet. Add a YouTube id or a watch link to this title in the TCDB.")]), mark);
+      $("div", { class: "epcard" }, !inSheet && image ? $("div", { class: "tw" }, img(hi(image, "original"), "", () => $("div", { class: "thumb" }))) : null,
+        $("h3", {}, title), meta ? $("small", {}, meta) : null, e.overview ? expandable(e.overview, "sdesc", 3) : null),
+      $("h4", {}, "Where to watch"), ...(rows.length ? rows : [$("p", { class: "empty" }, "No streams yet. Add a YouTube id or a watch link to this title in the TCDB.")]), tgl);
   };
-  const openSheet = (opts) => {
+  const openSheet = (opts, nav) => {
     const close = $("button", { type: "button", class: "roundbtn", "aria-label": "Close" }, icon("x"));
     close.onclick = () => sheet.close();
-    sheet.replaceChildren($("div", { class: "sheet-head" }, $("strong", {}, "Streams"), close), $("div", { class: "sheet-body" }, streamBlock(opts)));
+    const hero = $("div", { class: "sheet-hero" }, opts.image ? img(hi(opts.image, "original"), "", () => $("div", { class: "thumb" })) : $("div", { class: "thumb" }), close);
+    const step = (n, label, left) => { const b = $("button", { type: "button", class: "btn small" }, ...(left ? [icon("left"), label] : [label, icon("right")])); b.onclick = n.go; return b; };
+    const bar = nav && (nav.prev || nav.next) ? $("div", { class: "sheet-nav" }, nav.prev ? step(nav.prev, "Previous", true) : $("span"), nav.next ? step(nav.next, "Next", false) : $("span")) : null;
+    sheet.replaceChildren(hero, $("div", { class: "sheet-body" }, streamBlock(opts, true), bar));
     if (!sheet.open) sheet.showModal();
+    sheet.querySelector(".sheet-body").scrollTop = 0;
   };
   const openEp = (n, i) => {
     const sx = S[n], e = sx.eps[i];
-    openSheet({ e, title: `${i + 1}. ${e.title || "TBA"}`, kicker: n, key: sx.key, i, id: wid(sx.key, i), image: e.image });
+    openSheet({ e, title: `${i + 1}. ${e.title || "TBA"}`, kicker: n, key: sx.key, i, id: wid(sx.key, i), image: e.image },
+      { prev: i > 0 ? { go: () => openEp(n, i - 1) } : null, next: i < sx.eps.length - 1 ? { go: () => openEp(n, i + 1) } : null });
   };
   playB.onclick = () => {
     if (!S) return openSheet({ e: m, title: m.title, kicker: m.year ? String(m.year) : "", key: "", i: 1, id: wid("film", 0), image: m.backdrop || m.poster });
@@ -486,7 +494,7 @@ function detailView(m, S, ctx) {
             $("td", { class: "mono" }, e.date ? fmt(e.date) : ""),
             $("td", {}, $("div", { class: "flags" }, flag(has.desc, "Description"), flag(has.art, "Artwork"), flag(has.stream, "Stream"))),
             $("td", {}, sts.length ? $("div", { class: "pills" }, sts.map((st) => $("span", { class: `srcpill ${st.kind === "yt" ? "yt" : "other"}` }, st.name))) : $("span", { class: "muted" }, "None yet")));
-          const go = () => openEp(n, i);
+          const go = () => { if (ctx.recordFocus) { show("record"); ctx.recordFocus(n, i); } else openEp(n, i); };      // a TCDB episode opens its record
           tr.onclick = go;
           tr.onkeydown = (ev) => { if (ev.key === "Enter") go(); };
           return tr;
@@ -600,18 +608,19 @@ function checkPage(id) {
 // A dropdown where you can tick several options. The ticked ones show as chips with an x to remove them.
 
 // ---------------- Add or edit a title: builds the database file for you ----------------
-function dbEditor(id) {
+function dbEditor(id, qs) {
+  const focus = qs?.has("s") ? { s: Number(qs.get("s")), e: Number(qs.get("e")) } : null;
   const host = $("div", {}, $("p", { class: "empty" }, "Loading..."));
   if (!id) { host.replaceChildren(editorView(null)); return host; }
   loadCommunity().then(async ({ titles = [] }) => {
     const t = titles.find((x) => x.id === id);
     const d = DBFULL[id] || (t && await fetch(`../community/${t.type === "movie" ? "movies" : "shows"}/${encodeURIComponent(id)}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
-    host.replaceChildren(d ? editorView(JSON.parse(JSON.stringify(d))) : $("div", {}, $("a", { class: "btn back", href: "#/database" }, "← Back"), $("p", {}, "That title isn't in the database yet.")));
+    host.replaceChildren(d ? editorView(JSON.parse(JSON.stringify(d)), focus) : $("div", {}, $("a", { class: "btn back", href: "#/database" }, "← Back"), $("p", {}, "That title isn't in the database yet.")));
   });
   return host;
 }
 
-function editorView(base) {
+function editorView(base, focus) {
   const editing = !!base;
   const yid = (v) => { v = String(v || "").trim(); return /^[\w-]{11}$/.test(v) ? v : (v.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/) || [])[1] || ""; };
   const input = (ph, attrs = {}) => $("input", { type: "text", placeholder: ph, ...attrs });
@@ -774,6 +783,13 @@ function editorView(base) {
   [kind, title, year, genres, desc, tmdb, imdb, tvdb, poster, trailer, who, directors].forEach((el) => el.addEventListener("input", update));
   if (base?.seasons?.length) base.seasons.forEach((s) => addSeason(s)); else if ((base?.type || "show") === "show") addSeason({}, "Season 1");
   update();
+  if (focus && Number.isInteger(focus.s)) setTimeout(() => {                         // opened from a TCDB episode: scroll to it
+    const box = seasons.children[focus.s], row = box?.list.children[focus.e];
+    if (!box) return;
+    box.open = true;
+    (row || box).scrollIntoView({ behavior: "smooth", block: "center" });
+    if (row) { row.classList.add("flash"); row.t.focus({ preventScroll: true }); setTimeout(() => row.classList.remove("flash"), 2000); }
+  }, 150);
   return page(editing ? `Edit ${base.title}` : "Add a title",
     $("p", { class: "lead" }, editing ? "Change anything below. Your changes are checked as you type, then you send them to the owner for review." : "Fill this in and the file is built for you. Write the description in your own words (not copied from another site)."),
     $("div", { class: "addform" },
@@ -924,7 +940,7 @@ function sourcesOf(d) {
   }
   const tally = (k) => { const c = {}; eps.forEach((x) => { if (x[k]) c[x[k]] = (c[x[k]] || 0) + 1; }); return c; };
   const multi = eps.length ? [["Episode descriptions", tally("desc")], ["Episode artwork", tally("art")], ["Episode air dates", tally("date")], ["Streams", tally("stream")]] : [];
-  return { fetched: !!META.updated, total: eps.length, title, multi };
+  return { fetched: !!META.updated, total: eps.length, title, multi, rows: eps };
 }
 const srcClass = (l) => ({ TCDB: "tcdb", TMDB: "tmdb", TVDB: "tvdb", YouTube: "yt", "YouTube lookup": "yt" })[l] || "other";
 const srcPill = (l, n) => $("span", { class: `srcpill ${srcClass(l)}` }, n ? `${l} ×${n}` : l);
@@ -944,21 +960,82 @@ function sourcesView(d) {
       s.multi.map(([f, c]) => $("tr", {}, $("th", { scope: "row" }, f), $("td", {}, Object.keys(c).length || s.total ? cell(c) : none()))))));
 }
 
-// The card at the top of a database title: its ids, how complete it is, who added it, and the edit button.
-const recordCard = (d, dir) => {
-  const c = coverageOf(d), tot = c.eps || 1, ids = d.ids || {};
-  const tv = d.type === "movie" ? "movie" : "tv", tvdb = d.type === "movie" ? "movie" : "series";
-  const chips = [ids.tmdb && extLink(`https://www.themoviedb.org/${tv}/${ids.tmdb}`, "TMDB"), ids.imdb && extLink(`https://www.imdb.com/title/${ids.imdb}/`, "IMDb"),
-    ids.tvdb && extLink(`https://thetvdb.com/dereferrer/${tvdb}/${ids.tvdb}`, "TVDB"), ...(d.links || []).map((l) => extLink(l.url, l.name))].filter(Boolean);
-  return $("section", { class: "record" },
-    $("div", { class: "rechead" }, $("span", { class: "tcdb" }, "TCDB record"), $("code", {}, d.id)),
-    chips.length ? $("p", { class: "idlinks" }, chips) : null,
-    $("div", { class: "reccov" }, [["Descriptions", c.desc], ["Artwork", c.art], ["Streams", c.streams]].map(([l, n]) => $("div", {}, $("b", {}, `${n}/${tot}`), l))),
-    d.contributors?.length ? $("p", { class: "credit" }, `Added by ${d.contributors.join(", ")}`) : null,
-    $("div", { class: "actions" }, $("a", { class: "btn primary", href: `#/edit/${d.id}` }, "Suggest an edit"),
-      ghLink(`blob/main/community/${dir}/${d.id}.json`) ? extLink(ghLink(`blob/main/community/${dir}/${d.id}.json`), "View file", "btn") : null));
-};
-const recordStack = (d, dir) => $("div", { class: "recstack" }, recordCard(d, dir), sourcesView(d));
+// ---------------- The TCDB record tab, in depth ----------------
+const srcOnly = (l) => (l ? srcPill(l) : $("span", { class: "muted" }, "Nothing"));
+function recordView(d, dir, S, streamsOf) {
+  const src = sourcesOf(d), c = coverageOf(d);
+  const md = (d.type === "movie" ? META.movies : META.shows)?.[d.id] || {};
+  const imdb = d.ids?.imdb || md.imdbId || "", viaImdb = d.stremioImdb !== false && !!imdb;
+  const secs = d.seasons || [];
+  const meter = (n, tot) => $("span", { class: "meter" }, $("i", { style: `width:${Math.round((100 * Math.min(n, tot)) / Math.max(1, tot))}%` }));
+  const sec = (title, note, ...kids) => $("section", { class: "rsec" }, $("h2", {}, title), note ? $("p", { class: "legend" }, note) : null, ...kids);
+  const place = secs.map((s) => {                                                    // where each section sits in Stremio
+    const named = /^Season (\d+)$/i.exec(s.name)?.[1], special = /^specials$/i.test(s.name) || (!named && s.season === 0);
+    const n = special ? 0 : named ?? (Number.isInteger(s.season) && s.season > 0 ? Number(s.season) : null);
+    return { n, text: n === 0 ? "Season 0" : n != null ? `Season ${n}` : "Its own series" };
+  });
+  const file = ghLink(`blob/main/community/${dir}/${d.id}.json`), hist = ghLink(`commits/main/community/${dir}/${d.id}.json`);
+  const head = $("div", { class: "rechead2" },
+    $("div", {}, $("h2", {}, "TCDB record"), $("p", {}, [d.id, d.contributors?.length ? `added by ${d.contributors.join(", ")}` : ""].filter(Boolean).join(", "))),
+    $("div", { class: "actions" }, $("a", { class: "btn primary", href: `#/edit/${d.id}` }, "Suggest an edit"), file ? extLink(file, "View file", "btn") : null, hist ? extLink(hist, "Edit history", "btn") : null));
+
+  const rowsC = secs.length ? secs.map((s) => { const eps = s.episodes || [], n = (f) => eps.filter(f).length; return [s.name, eps.length, n((e) => e.overview), n((e) => e.image), n((e) => e.youtube || e.watch?.length)]; })
+    : [["This title", 1, c.desc, c.art, c.streams]];
+  const completion = sec("Completion", "How much of each section is filled in, from the TCDB file itself.",
+    $("table", { class: "ctable" }, $("thead", {}, $("tr", {}, ["Section", "Episodes", "Descriptions", "Artwork", "Streams"].map((t) => $("th", { scope: "col" }, t)))),
+      $("tbody", {}, rowsC.map(([name, n, a, b, s3]) => $("tr", {}, $("th", { scope: "row" }, name), $("td", { class: "mono" }, String(secs.length ? n : "")),
+        [a, b, s3].map((v) => $("td", {}, $("div", { class: "cmeter" }, meter(v, n), $("span", { class: "mono" }, `${v}/${n}`)))))))));
+
+  const stremio = sec("In Stremio", "How the TCDB addon publishes this title.", $("table", { class: "recfields" }, $("tbody", {},
+    $("tr", {}, $("th", { scope: "row" }, "Published as"), $("td", {}, $("code", {}, viaImdb ? imdb : `mysite-${d.id}`))),
+    $("tr", {}, $("th", { scope: "row" }, "Other addons"), $("td", {}, viaImdb ? "Its IMDb id is used, so Torrentio and other stream addons you have installed attach to it. Season and episode numbers must match IMDb's."
+      : imdb ? "This title is set to use the addon's own id, so no other addon's streams attach." : "No IMDb id yet. Add one, or the metadata update looks it up on TMDB.")),
+    ...(secs.length ? [$("tr", {}, $("th", { scope: "row" }, "Sections"), $("td", {}, $("ul", { class: "plain" }, secs.map((s, i) => $("li", {}, `${s.name}: ${place[i].text}`)))))] : []))));
+
+  const seasonEls = new Map();
+  let flat = 0;
+  const epSection = secs.length ? sec("Episode records", "Every episode in the file with its fields, where the site gets each one, and its streams. Pick an episode in the Episodes tab to jump to it here.",
+    ...secs.map((s, si) => {
+      const eps = (s.episodes || []).map((e0, i) => {
+        const r = src.rows[flat++] || {}, e = S?.[s.name]?.eps?.[i] || e0;
+        const flag = (ok, label) => $("span", { class: `flag ${ok ? "ok" : "no"}` }, label);
+        const ep = Number.isInteger(e0.episode) && e0.episode > 0 ? e0.episode : i + 1;
+        const sid = place[si].n != null ? (viaImdb ? `${imdb}:${place[si].n}:${ep}` : `mysite-${d.id}-s${place[si].n}e${ep}`) : "Its own series in Stremio";
+        const missing = $("span", { class: "muted" }, "Not in the record");
+        const row = (label, value, used) => $("tr", {}, $("th", { scope: "row" }, label), $("td", {}, value), $("td", {}, used === undefined ? null : srcOnly(used)));
+        const table = $("table", { class: "recfields" }, $("thead", {}, $("tr", {}, $("th", {}), $("th", { scope: "col" }, "In the record"), $("th", { scope: "col" }, "The site uses"))), $("tbody", {},
+          row("Title", e0.title, "TCDB"),
+          row("Air date", e0.date ? fmt(e0.date) : missing, r.date),
+          row("Description", e0.overview || missing, r.desc),
+          row("Artwork", e0.image ? img(hi(e0.image, "w300"), "", () => document.createTextNode(e0.image)) : missing, r.art),
+          row("YouTube", e0.youtube ? $("code", {}, e0.youtube) : missing, r.stream === "YouTube lookup" ? r.stream : e0.youtube ? "TCDB" : ""),
+          row("Watch links", e0.watch?.length ? $("ul", { class: "plain" }, e0.watch.map((w) => $("li", {}, w.name))) : missing, e0.watch?.length ? "TCDB" : ""),
+          row("Stremio id", $("code", {}, sid))));
+        const sts = (streamsOf ? streamsOf(e, s.name, i) : []).map((st) => streamCard(st, { title: e0.title, sub: `${d.title}, ${s.name}, episode ${i + 1}` }));
+        const det = $("details", { class: "recep" }, $("summary", {}, $("span", { class: "mono" }, String(i + 1).padStart(2, "0")), $("strong", {}, e0.title),
+          $("span", { class: "flags" }, flag(!!e0.overview, "Description"), flag(!!e0.image, "Artwork"), flag(!!(e0.youtube || e0.watch?.length), "Stream"))),
+          $("div", { class: "recbody" }, table, sts.length ? $("div", { class: "streamlist" }, sts) : $("p", { class: "muted" }, "No streams yet."),
+            $("div", { class: "actions" }, $("a", { class: "btn primary small", href: `#/edit/${d.id}?s=${si}&e=${i}` }, "Edit this episode"))));
+        return det;
+      });
+      const sd = $("details", { class: "recseason" }, $("summary", {}, `${s.name} (${eps.length} episode${eps.length === 1 ? "" : "s"})`), $("div", { class: "reclist" }, eps));
+      sd.open = si === 0;
+      seasonEls.set(s.name, sd);
+      return sd;
+    })) : null;
+  const focus = (name, i) => {                                                      // open one episode's record and scroll to it
+    const sd = seasonEls.get(name), ed = sd?.querySelectorAll("details.recep")[i];
+    if (!ed) return;
+    sd.open = true;
+    ed.open = true;
+    setTimeout(() => { ed.scrollIntoView({ behavior: "smooth", block: "start" }); ed.classList.add("flash"); setTimeout(() => ed.classList.remove("flash"), 1900); }, 80);
+  };
+  const copy = $("button", { type: "button", class: "btn small" }, "Copy file");
+  const json = JSON.stringify(d, null, 2) + "\n";
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(json); toast("File copied"); } catch { toast("Select the text and copy it"); } };
+  const fileSec = $("details", { class: "recfile" }, $("summary", {}, "The file behind this record"), $("pre", { class: "jsonout" }, json), $("div", { class: "actions" }, copy));
+  return { el: $("div", { class: "recstack" }, head, completion, sourcesView(d), stremio, epSection, fileSec), focus };
+}
 
 function dbView(d, dir = d.type === "movie" ? "movies" : "shows") {
   const meta = META.shows?.[d.id] || {};                                                   // the site's own data fills gaps
@@ -977,8 +1054,9 @@ function dbView(d, dir = d.type === "movie" ? "movies" : "shows") {
       }) };
     }
   }
-  return detailView(m2, S, { back: ["#/database", labelOf("database")], base: "database", badge: "TCDB", record: recordStack(d, dir),
-    streams: (e, key, i) => streamsFor(m2, m2.type === "movie" ? { youtube: d.youtube, watch: d.watch, url: d.url, title: d.title } : e, key, i + 1) });
+  const streamsOf = (e, key, i) => streamsFor(m2, m2.type === "movie" ? { youtube: d.youtube, watch: d.watch, url: d.url, title: d.title } : e, key, i + 1);
+  const rec = recordView(d, dir, S, streamsOf);
+  return detailView(m2, S, { back: ["#/database", labelOf("database")], base: "database", badge: "TCDB", record: rec.el, recordFocus: rec.focus, editHref: `#/edit/${d.id}`, streams: streamsOf });
 }
 
 function dbDetail(id) {
@@ -1252,7 +1330,7 @@ function render() {
   else if (pg === "search") { node = searchPage(query); active = ""; label = "Search"; }
   else if (pg === "signin") { node = signinPage(); active = ""; label = "Sign in"; }
   else if (pg === "add") { node = dbEditor(); active = "database"; label = "Add a title"; }
-  else if (pg === "edit") { node = dbEditor(arg); active = "database"; label = "Edit a title"; }
+  else if (pg === "edit") { node = dbEditor(arg, query); active = "database"; label = "Edit a title"; }
   else if (pg === "db") { node = dbDetail(arg); active = "database"; label = "Database"; }
   else if (pg === "check") { node = checkPage(arg); label = "Data check"; }
   else if (pg === "show" || pg === "movie") {
