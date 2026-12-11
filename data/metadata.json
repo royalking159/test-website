@@ -245,12 +245,12 @@
      "season": 0,
      "number": 19,
      "date": "2024-07-07",
-     "image": "https://artworks.thetvdb.com/banners/v4/episode/11861411/screencap/6a5f61b86c093.jpg",
+     "image": "https://image.tmdb.org/t/p/w300/Aipgu4CYslFfRzPPgmE2l9QMItq.jpg",
      "overview": "Vivziepop shares a behind-the-scenes look at the vocal performances for a musical number in the Helluva Boss episode The Full Moon. Voice performers discuss their approach to conveying the complex emotions of the characters during this pivotal scene.",
      "src": {
       "date": "TMDB",
-      "overview": "TMDB",
-      "image": "TVDB"
+      "image": "TMDB",
+      "overview": "TMDB"
      }
     },
     {
@@ -781,7 +781,7 @@
     "3": "WylSo1LhWfY"
    },
    "ytLinks": {
-    "helluvaboss": "d0w3bq8E2ag",
+    "helluvaboss": "WaH6Dto0AB0",
     "justlookmyway": "rATbtwj1qls",
     "helluvashorts1hellsbelles": "_38dtqdR5V4",
     "helluvashorts2missionantarctica": "uSDG4K1ycvc",
@@ -1129,5 +1129,5 @@
    }
   }
  },
- "updated": "2026-12-10T17:47:08.702Z"
+ "updated": "2026-12-11T19:04:18.412Z"
 }
