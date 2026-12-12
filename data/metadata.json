@@ -594,7 +594,7 @@
      "season": 3,
      "number": 1,
      "date": "2026-10-14",
-     "image": "https://image.tmdb.org/t/p/w300/wG0K2RIdNZmgCifYMy3mzcLUrrY.jpg",
+     "image": "https://image.tmdb.org/t/p/w300/6ITxSupXpXr4u3DFJ52PYZp48DD.jpg",
      "overview": "Stolas sends Blitzo a turtle emoji and things sure do happen.",
      "src": {
       "date": "TMDB",
@@ -781,7 +781,7 @@
     "3": "WylSo1LhWfY"
    },
    "ytLinks": {
-    "helluvaboss": "WaH6Dto0AB0",
+    "helluvaboss": "KEbMZ9wksMA",
     "justlookmyway": "rATbtwj1qls",
     "helluvashorts1hellsbelles": "_38dtqdR5V4",
     "helluvashorts2missionantarctica": "uSDG4K1ycvc",
@@ -836,7 +836,9 @@
     "sinsmas": "enjfF0TDFy8",
     "turtleemoji": "ykGGmcqNm1g",
     "badreputation": "d0w3bq8E2ag",
-    "s3e2": "d0w3bq8E2ag"
+    "s3e2": "d0w3bq8E2ag",
+    "gimpygimpy": "KEbMZ9wksMA",
+    "s3e3": "KEbMZ9wksMA"
    }
   },
   "hazbin-hotel": {
@@ -1129,5 +1131,5 @@
    }
   }
  },
- "updated": "2026-12-11T19:04:18.412Z"
+ "updated": "2026-12-12T17:47:40.029Z"
 }
