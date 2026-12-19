@@ -1,6 +1,11 @@
 {
  "streams": [
   {
+   "ytId": "bZtz2ZTmvJ8",
+   "name": "YouTube",
+   "title": "Official upload"
+  },
+  {
    "externalUrl": "https://www.primevideo.com/detail/0GEB35CUYRCDVXUV0UXQY9FHIF",
    "name": "Prime Video",
    "title": "Watch on Prime Video"
